@@ -9,7 +9,11 @@ import { DoctorLayout } from "../components/DoctorLayout";
 export const DashboardPage: React.FC = () => {
   const { api, session } = useShms();
 
-  const apptsQuery = useQuery({ queryKey: ["doctor", "appointments"], queryFn: () => api.listDoctorAppointments() });
+  const apptsQuery = useQuery({
+    queryKey: ["doctor", "appointments"],
+    queryFn: () => api.listDoctorAppointments(),
+    refetchInterval: 15_000
+  });
   const rxQuery = useQuery({ queryKey: ["doctor", "prescriptions"], queryFn: () => api.listDoctorPrescriptions() });
   const leaveQuery = useQuery({ queryKey: ["doctor", "leave"], queryFn: () => api.listDoctorLeave() });
 

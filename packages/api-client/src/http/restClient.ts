@@ -1,13 +1,116 @@
 import { ApiError, type AuthSession, type Role, type ShmsApiClient } from "../types";
 
+const SESSION_STORAGE_KEY = "shms.auth-session";
+const LEGACY_USER_STORAGE_KEY = "user";
+
+interface StoredSession {
+  accessToken: string;
+  expiresAt: string;
+  doctorId?: string;
+  user: {
+    id: string;
+    email: string;
+    role: Role;
+    fullName: string;
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStoredSession(value: unknown): value is StoredSession {
+  if (!isRecord(value) || !isRecord(value.user)) return false;
+  const user = value.user;
+  return (
+    typeof value.accessToken === "string" &&
+    typeof value.expiresAt === "string" &&
+    (value.doctorId === undefined || typeof value.doctorId === "string") &&
+    typeof user.id === "string" &&
+    typeof user.email === "string" &&
+    (user.role === "PATIENT" || user.role === "DOCTOR" || user.role === "SUPER_ADMIN") &&
+    typeof user.fullName === "string"
+  );
+}
+
+function readStoredSession(): AuthSession | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+  if (!raw) return null;
+
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    return null;
+  }
+
+  if (!isStoredSession(value) || !Number.isFinite(Date.parse(value.expiresAt)) || Date.parse(value.expiresAt) <= Date.now()) {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    return null;
+  }
+
+  return {
+    accessToken: value.accessToken,
+    expiresAt: value.expiresAt,
+    doctorId: value.doctorId,
+    user: {
+      id: value.user.id,
+      email: value.user.email,
+      role: value.user.role,
+      status: "ACTIVE",
+      profile: {
+        fullName: value.user.fullName,
+        phone: null,
+        dateOfBirth: null,
+        gender: null,
+        bloodGroup: null,
+        allergies: [],
+        emergencyContact: null,
+        address: null
+      },
+      createdAt: "",
+      updatedAt: ""
+    }
+  };
+}
+
 /**
  * Typed REST client implementing the /api/v1 contract from docs/spec.md section 11.
- * Used when VITE_API_MODE=rest against the shared Spring Boot API (when built).
- * Keeps auth tokens in memory only — never stores medical records in localStorage.
+ * Used when VITE_API_MODE=rest against the shared Spring Boot API.
+ * Keeps auth tokens in tab-scoped session storage without persisting medical records.
  */
 export function createRestApiClient(baseUrl: string): ShmsApiClient {
-  let session: AuthSession | null = null;
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(LEGACY_USER_STORAGE_KEY);
+  }
+  let session: AuthSession | null = readStoredSession();
   const cleanBase = baseUrl.replace(/\/+$/, "");
+
+  function updateSession(next: AuthSession | null) {
+    session = next;
+    if (typeof window === "undefined") return;
+    if (!next) {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        accessToken: next.accessToken,
+        expiresAt: next.expiresAt,
+        doctorId: next.doctorId,
+        user: {
+          id: next.user.id,
+          email: next.user.email,
+          role: next.user.role,
+          fullName: next.user.profile.fullName
+        }
+      } satisfies StoredSession)
+    );
+  }
 
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers: Record<string, string> = {
@@ -44,7 +147,7 @@ export function createRestApiClient(baseUrl: string): ShmsApiClient {
       if (result.user.role !== expectedRole) {
         throw new ApiError(403, `Please sign in using the ${result.user.role} portal.`, "WRONG_PORTAL");
       }
-      session = result;
+      updateSession(result);
       return result;
     },
     async registerPatient(input) {
@@ -52,19 +155,19 @@ export function createRestApiClient(baseUrl: string): ShmsApiClient {
         method: "POST",
         body: JSON.stringify(input)
       });
-      session = result;
+      updateSession(result);
       return result;
     },
     async logout() {
       try {
         await request<void>("/auth/logout", { method: "POST" });
       } finally {
-        session = null;
+        updateSession(null);
       }
     },
     getSession: () => session,
     clearSession: () => {
-      session = null;
+      updateSession(null);
     },
 
     getMyProfile: () => request("/patients/me"),

@@ -22,7 +22,7 @@ export const ShmsProvider: React.FC<{
   baseUrl?: string;
   clientOverride?: ShmsApiClient;
   children: React.ReactNode;
-}> = ({ role, mode = "demo", baseUrl = "http://localhost:8080/api/v1", clientOverride, children }) => {
+}> = ({ role, mode = "rest", baseUrl = "http://localhost:8081/api/v1", clientOverride, children }) => {
   const queryClient = useQueryClient();
   const api = useMemo<ShmsApiClient>(
     () => clientOverride ?? (mode === "rest" ? createRestApiClient(baseUrl) : createDemoApiClient()),

@@ -14,8 +14,8 @@ COPY packages/ui ./packages/ui
 COPY packages/api-client ./packages/api-client
 COPY frontend/patient/patient-web ./frontend/patient/patient-web
 
-ARG VITE_API_MODE=demo
-ARG VITE_API_BASE_URL=http://localhost:8080/api/v1
+ARG VITE_API_MODE=rest
+ARG VITE_API_BASE_URL=http://localhost:8081/api/v1
 ENV VITE_API_MODE=$VITE_API_MODE
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 

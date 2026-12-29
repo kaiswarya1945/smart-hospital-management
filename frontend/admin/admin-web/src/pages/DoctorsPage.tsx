@@ -8,7 +8,8 @@ import { createDoctorSchema, formatMoney, type Doctor, useShms } from "@shms/api
 import { Alert, Button, Card, DataTable, EmptyState, ErrorState, Input, LoadingState, Modal, Select, StatusBadge, Textarea, useToast } from "@shms/ui";
 import { AdminLayout } from "../components/AdminLayout";
 
-type FormValues = z.infer<typeof createDoctorSchema>;
+type FormInput = z.input<typeof createDoctorSchema>;
+type FormValues = z.output<typeof createDoctorSchema>;
 
 export const DoctorsPage: React.FC = () => {
   const { api } = useShms();
@@ -24,7 +25,7 @@ export const DoctorsPage: React.FC = () => {
     handleSubmit,
     reset,
     formState: { errors }
-  } = useForm<FormValues>({
+  } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(createDoctorSchema),
     defaultValues: { experienceYears: 5, consultationFeeDollars: 150 }
   });

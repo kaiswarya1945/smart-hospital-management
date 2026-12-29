@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: carepoint-backend
+  mongodb:
+    uri: "${MONGODB_URI:mongodb://127.0.0.1:27018/smart_hospital?directConnection=true}"
+
+server:
+  port: ${SERVER_PORT:8081}
+
+app:
+  jwt:
+    secret: "${JWT_SECRET:development-only-change-this-secret-at-least-32-chars}"
+    expiry-seconds: ${JWT_EXPIRY_SECONDS:28800}
+  dev:
+    seed-password: "${SEED_PASSWORD:demo1234}"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

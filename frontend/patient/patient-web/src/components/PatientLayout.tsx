@@ -81,7 +81,6 @@ export const PatientLayout: React.FC<{ title: string; headerActions?: React.Reac
         )}
         userName={session?.user.profile.fullName ?? "Patient"}
         userSubtitle={session?.user.email ?? ""}
-        apiMode={api.mode}
         unreadNotifications={unreadCount}
         onOpenNotifications={() => setNotifOpen(true)}
         onLogout={handleLogout}

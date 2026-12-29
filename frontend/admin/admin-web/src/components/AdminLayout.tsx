@@ -76,7 +76,6 @@ export const AdminLayout: React.FC<{ title: string; headerActions?: React.ReactN
         )}
         userName={session?.user.profile.fullName ?? "Admin"}
         userSubtitle={session?.user.email ?? ""}
-        apiMode={api.mode}
         unreadNotifications={unreadCount}
         onOpenNotifications={() => setNotifOpen(true)}
         onLogout={handleLogout}

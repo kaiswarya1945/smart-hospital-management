@@ -7,7 +7,8 @@ import { leavePolicySchema, useShms } from "@shms/api-client";
 import { Alert, Button, Card, CardHeader, ErrorState, Input, LoadingState, Select, useToast } from "@shms/ui";
 import { AdminLayout } from "../components/AdminLayout";
 
-type FormValues = z.infer<typeof leavePolicySchema>;
+type FormInput = z.input<typeof leavePolicySchema>;
+type FormValues = z.output<typeof leavePolicySchema>;
 
 export const SettingsPage: React.FC = () => {
   const { api } = useShms();
@@ -15,7 +16,7 @@ export const SettingsPage: React.FC = () => {
   const toast = useToast();
 
   const query = useQuery({ queryKey: ["admin", "leave-policy"], queryFn: () => api.getLeavePolicy() });
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(leavePolicySchema)
   });
 

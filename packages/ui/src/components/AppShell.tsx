@@ -17,7 +17,6 @@ export interface AppShellProps {
   renderLink: (item: NavItem, onClick: () => void) => React.ReactNode;
   userName: string;
   userSubtitle: string;
-  apiMode: "demo" | "rest";
   unreadNotifications?: number;
   onOpenNotifications?: () => void;
   onLogout: () => void;
@@ -42,7 +41,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   renderLink,
   userName,
   userSubtitle,
-  apiMode,
   unreadNotifications = 0,
   onOpenNotifications,
   onLogout,
@@ -107,18 +105,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="shms-topbar__right">
-            <span className="shms-mode-pill" title={apiMode === "demo" ? "Client-side demo adapter (no backend running)" : "Connected to REST API"}>
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: "50%",
-                  background: apiMode === "demo" ? "var(--color-warning)" : "var(--color-success)"
-                }}
-                aria-hidden="true"
-              />
-              {apiMode === "demo" ? "Demo mode" : "REST API"}
-            </span>
             {onOpenNotifications && (
               <Button variant="ghost" size="sm" onClick={onOpenNotifications} aria-label={`Notifications (${unreadNotifications} unread)`}>
                 <Bell size={18} aria-hidden="true" />

@@ -1,4 +1,4 @@
-# Frontend + MongoDB Docker Compose (NO backend service per project scope)
+# Frontend + Spring Boot backend + MongoDB Docker Compose
 # Runs:
 #   - mongodb      (MongoDB 7 single-node replica set rs0 for transactions)
 #   - mongo-init   (Applies replica set init, strict JSON Schema validators, indexes, synthetic seeds)
@@ -13,7 +13,7 @@ services:
     restart: unless-stopped
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
-      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+      - "127.0.0.1:${MONGO_PORT:-27018}:27017"
     environment:
       MONGO_INITDB_DATABASE: ${MONGO_DB_NAME:-smart_hospital}
     volumes:
@@ -48,13 +48,39 @@ services:
         mongosh --host mongodb:27017 /mongo-init/04-seed-data.js
     restart: "no"
 
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: shms-backend
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
+    environment:
+      SERVER_PORT: 8080
+      MONGODB_URI: mongodb://mongodb:27017/${MONGO_DB_NAME:-smart_hospital}?replicaSet=${MONGO_REPLICA_SET:-rs0}
+      JWT_SECRET: ${JWT_SECRET:-development-only-change-this-secret-at-least-32-chars}
+      JWT_EXPIRY_SECONDS: ${JWT_EXPIRY_SECONDS:-28800}
+      SEED_PASSWORD: ${SEED_PASSWORD:-demo1234}
+    ports:
+      - "${BACKEND_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q 'UP'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   patient-web:
     build:
       context: .
       dockerfile: frontend/patient/patient-web/Dockerfile
       args:
-        VITE_API_MODE: ${VITE_API_MODE:-demo}
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+        VITE_API_MODE: ${VITE_API_MODE:-rest}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8081/api/v1}
     container_name: shms-patient-web
     restart: unless-stopped
     ports:
@@ -70,8 +96,8 @@ services:
       context: .
       dockerfile: frontend/doctor/doctor-web/Dockerfile
       args:
-        VITE_API_MODE: ${VITE_API_MODE:-demo}
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+        VITE_API_MODE: ${VITE_API_MODE:-rest}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8081/api/v1}
     container_name: shms-doctor-web
     restart: unless-stopped
     ports:
@@ -87,8 +113,8 @@ services:
       context: .
       dockerfile: frontend/admin/admin-web/Dockerfile
       args:
-        VITE_API_MODE: ${VITE_API_MODE:-demo}
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+        VITE_API_MODE: ${VITE_API_MODE:-rest}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8081/api/v1}
     container_name: shms-admin-web
     restart: unless-stopped
     ports:
@@ -101,3 +127,5 @@ services:
 
 volumes:
   shms_mongo_data:
+    external: true
+    name: smart-hospital-management_shms_mongo_data_recovered

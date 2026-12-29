@@ -82,12 +82,6 @@ export const PrescriptionEditorPage: React.FC = () => {
           />
           <form onSubmit={handleSubmit} className="shms-stack" noValidate>
             {error && <Alert tone="danger">{error}</Alert>}
-            {isAmendment && (
-              <Alert tone="warning">
-                Appointment already has {existingForAppt.length} issued revision(s). Submitting will create{" "}
-                <strong>Revision {existingForAppt[0].revision + 1}</strong> without overwriting history.
-              </Alert>
-            )}
 
             <Select
               label="Assigned appointment"

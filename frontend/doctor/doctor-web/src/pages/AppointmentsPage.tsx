@@ -9,7 +9,11 @@ export const AppointmentsPage: React.FC = () => {
   const { api } = useShms();
   const [tab, setTab] = useState("confirmed");
 
-  const query = useQuery({ queryKey: ["doctor", "appointments"], queryFn: () => api.listDoctorAppointments() });
+  const query = useQuery({
+    queryKey: ["doctor", "appointments"],
+    queryFn: () => api.listDoctorAppointments(),
+    refetchInterval: 15_000
+  });
   const all = query.data ?? [];
   const filtered =
     tab === "all"
