@@ -1,29 +1,38 @@
 # Smart Hospital Management System (SHMS) — CarePoint
 
-> **Scope:** Frontend monorepo (3 independent React + Vite + TypeScript portals) + MongoDB persistence layer (`infra/mongo-init/`). **No backend service is included** per the current phase constraint.
+> **Scope:** Three React + Vite + TypeScript portals, a Spring Boot REST API, and MongoDB persistence.
 
 ## Architecture
 
 ```text
 smart-hospital-management/
-├── apps/
-│   ├── patient-web/      # React 19 + Vite + TypeScript (port 5173)
-│   ├── doctor-web/       # React 19 + Vite + TypeScript (port 5174)
-│   └── admin-web/        # React 19 + Vite + TypeScript (port 5175)
+├── frontend/
+│   ├── patient/patient-web/  # React 19 + Vite + TypeScript (port 5173)
+│   ├── doctor/doctor-web/    # React 19 + Vite + TypeScript (port 5174)
+│   └── admin/admin-web/      # React 19 + Vite + TypeScript (port 5175)
 ├── packages/
 │   ├── ui/               # Shared CarePoint design tokens + accessible UI primitives
 │   ├── api-client/       # Zod schemas, typed /api/v1 REST client + in-browser demo adapter
 │   └── config/           # Shared TypeScript & ESLint configs
 ├── infra/
 │   └── mongo-init/       # Replica set init, 15 strict $jsonSchema collections, indexes, synthetic seeds
-├── compose.yaml          # MongoDB (rs0) + 3 independent frontend Nginx containers (no backend)
+├── backend/              # Spring Boot REST API (port 8080)
+├── compose.yaml          # MongoDB (rs0), backend API, and 3 frontend Nginx containers
 └── .env.example
 ```
 
+### Backend Layers
+
+The Spring Boot API follows a controller-service-repository structure:
+
+- `backend/src/main/java/com/carepoint/controller/` maps HTTP requests and delegates to services.
+- `backend/src/main/java/com/carepoint/service/` contains authentication, directory, patient, doctor, admin, and notification workflows.
+- `backend/src/main/java/com/carepoint/repository/` keeps persistence separate by MongoDB collection, with shared low-level operations in `MongoCollectionRepository`.
+
 ### API Modes (`VITE_API_MODE`)
 
-- **`demo` (default for this phase):** Uses the in-browser `createDemoApiClient` adapter inside `@shms/api-client` (in-memory only — **no medical records stored in `localStorage`**, cleared on logout). Implements all PRD business rules including atomic slot conflict detection (`409`), role/ownership enforcement (`403`), immutable prescription revisions, leave allowance/conflict blocking, rescheduling audit history, and clearly labelled simulated payments.
-- **`rest`:** Switches seamlessly to `createRestApiClient`, which targets the exact `/api/v1` REST contract defined in `spec.md` once the shared backend API is built in a later phase.
+- **`rest` (default):** Uses `createRestApiClient` to call the Spring Boot `/api/v1` API. Appointment bookings, slot reservations, and doctor appointment views are stored/shared through MongoDB.
+- **`demo`:** Optional isolated, in-memory synthetic data for UI-only development. It does not share data between portals and is not the integrated mode.
 
 ## Synthetic Demo Accounts (`demo` mode only)
 
@@ -40,11 +49,16 @@ smart-hospital-management/
 ```bash
 npm install
 
-# Run each independent portal in its own terminal
+# Start MongoDB, initialize its replica set/schema/seeds, and start the API
+docker compose up --build mongodb mongo-init backend
+
+# Run each portal in its own terminal; these use the REST API by default
 npm run dev:patient   # http://localhost:5173
 npm run dev:doctor    # http://localhost:5174
 npm run dev:admin     # http://localhost:5175
 ```
+
+The backend is available at `http://localhost:8081/api/v1`. To run the complete stack, including Nginx-served portals, use `docker compose up --build`.
 
 ## Verification Commands
 
@@ -62,7 +76,7 @@ npm test
 npm run build
 ```
 
-## Docker Compose (Frontend + MongoDB Only)
+## Docker Compose (Frontend + Backend + MongoDB)
 
 ```bash
 cp .env.example .env
@@ -70,11 +84,29 @@ docker compose up --build
 ```
 
 Services started:
-- `mongodb` (`localhost:27017`, single-node replica set `rs0`)
+- `mongodb` (`localhost:27018`, single-node replica set `rs0`; the backend connects internally on port 27017)
 - `mongo-init` (applies replica set init, 15 strict `$jsonSchema` validators, unique/compound indexes, and idempotent synthetic seeds)
+- `backend` (`http://localhost:8081`, Spring Boot API using MongoDB)
 - `patient-web` (`http://localhost:5173`)
 - `doctor-web` (`http://localhost:5174`)
 - `admin-web` (`http://localhost:5175`)
+
+### Run Spring Boot directly on Windows
+
+The local Spring Boot defaults use API port `8081` and MongoDB at `127.0.0.1:27018`.
+Start MongoDB and its initialization first, then stop the Compose backend if it is running
+because it also publishes host port `8081`:
+
+```powershell
+docker compose up -d mongodb mongo-init
+docker compose stop backend
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+The direct-run MongoDB URI uses `directConnection=true` to connect to the Compose replica-set
+member through its host-mapped port. Use either the direct Spring Boot process or the Compose
+backend on host port `8081`, not both at once.
 
 ## Design Notes
 
