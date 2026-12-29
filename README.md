@@ -101,12 +101,15 @@ because it also publishes host port `8081`:
 docker compose up -d mongodb mongo-init
 docker compose stop backend
 cd backend
-.\mvnw.cmd spring-boot:run
+.\mvnw-java21.cmd spring-boot:run
 ```
 
 The direct-run MongoDB URI uses `directConnection=true` to connect to the Compose replica-set
 member through its host-mapped port. Use either the direct Spring Boot process or the Compose
 backend on host port `8081`, not both at once.
+The backend is configured for Java 21; on Windows, use `mvnw-java21.cmd` so Maven selects the
+project JDK even if the system default is another version. Set `JAVA21_HOME` if Java 21 is not
+installed at `%ProgramFiles%\Java\jdk-21`.
 
 ## Design Notes
 
